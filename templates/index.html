@@ -13,6 +13,16 @@
     </header>
 
     <main>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <section class="messages" aria-live="polite">
+                    {% for category, message in messages %}
+                        <p class="message {{ category }}">{{ message }}</p>
+                    {% endfor %}
+                </section>
+            {% endif %}
+        {% endwith %}
+
         <section class="card">
             <h2>Summary</h2>
             <p>Total income: {{ "%.2f"|format(income) }}</p>
@@ -28,6 +38,7 @@
                 type="text"
                 id="description"
                 name="description"
+                maxlength="100"
                 required
             >
 
@@ -43,12 +54,14 @@
 
             <label for="type">Type:</label>
             <select id="type" name="type" required>
+                <option value="">Choose a type</option>
                 <option value="income">Income</option>
                 <option value="expense">Expense</option>
             </select>
 
             <label for="category">Category:</label>
             <select id="category" name="category" required>
+                <option value="">Choose a category</option>
                 {% for category in categories %}
                     <option value="{{ category }}">{{ category }}</option>
                 {% endfor %}
