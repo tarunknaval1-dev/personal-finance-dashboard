@@ -77,10 +77,25 @@
                 <ul class="transaction-list">
                     {% for transaction in transactions %}
                         <li>
-                            {{ transaction.description }} —
-                            {{ transaction.category }} —
-                            {{ transaction.type }} —
-                            {{ "%.2f"|format(transaction.amount) }}
+                            <div>
+                                <strong>{{ transaction.description }}</strong>
+                                — {{ transaction.category }}
+                                — {{ transaction.type }}
+                                — {{ "%.2f"|format(transaction.amount) }}
+                            </div>
+
+                            <form
+                                method="POST"
+                                action="{{ url_for(
+                                    'delete_transaction',
+                                    transaction_id=transaction.id
+                                ) }}"
+                                onsubmit="return confirm('Delete this transaction?');"
+                            >
+                                <button class="delete-button" type="submit">
+                                    Delete
+                                </button>
+                            </form>
                         </li>
                     {% endfor %}
                 </ul>

@@ -29,7 +29,7 @@ def create_tables():
             )
         """)
 
-        # Add the category column if this database was made on Day 4.
+        # Add category if the database was created before that column existed.
         columns = connection.execute(
             "PRAGMA table_info(transactions)"
         ).fetchall()
@@ -49,34 +49,28 @@ def home():
         transaction_type = request.form.get("type", "")
         category = request.form.get("category", "")
 
-        # Check the description.
         if not description:
             flash("Please enter a description.", "error")
             return redirect(url_for("home"))
 
-        # Check that the amount is a number.
         try:
             amount = float(amount_text)
         except ValueError:
             flash("Please enter a valid amount, such as 25 or 25.50.", "error")
             return redirect(url_for("home"))
 
-        # Reject zero, negative, and non-finite values such as infinity.
         if not math.isfinite(amount) or amount <= 0:
             flash("The amount must be greater than zero.", "error")
             return redirect(url_for("home"))
 
-        # Check the selected transaction type.
         if transaction_type not in ("income", "expense"):
             flash("Please choose income or expense.", "error")
             return redirect(url_for("home"))
 
-        # Check the selected category against the allowed list.
         if category not in CATEGORIES:
             flash("Please choose a valid category.", "error")
             return redirect(url_for("home"))
 
-        # Save only after every check passes.
         with get_connection() as connection:
             connection.execute(
                 """
@@ -121,6 +115,22 @@ def home():
         balance=balance,
         categories=CATEGORIES,
     )
+
+
+@app.route("/delete/<int:transaction_id>", methods=["POST"])
+def delete_transaction(transaction_id):
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM transactions WHERE id = ?",
+            (transaction_id,),
+        )
+
+    if cursor.rowcount == 1:
+        flash("Transaction deleted.", "success")
+    else:
+        flash("That transaction was not found.", "error")
+
+    return redirect(url_for("home"))
 
 
 if __name__ == "__main__":

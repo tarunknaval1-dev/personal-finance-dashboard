@@ -64,3 +64,29 @@ button:hover {
 .transaction-list li {
     margin: 8px 0;
 }
+
+.transaction-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #e5eaf0;
+}
+
+.transaction-list li:last-child {
+    border-bottom: 0;
+}
+
+.transaction-list form {
+    margin: 0;
+}
+
+.delete-button {
+    padding: 7px 12px;
+    background: #b83232;
+}
+
+.delete-button:hover {
+    background: #8f2424;
+}
