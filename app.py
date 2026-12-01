@@ -29,7 +29,6 @@ def create_tables():
             )
         """)
 
-        # Add category if the database was created before that column existed.
         columns = connection.execute(
             "PRAGMA table_info(transactions)"
         ).fetchall()
@@ -41,34 +40,56 @@ def create_tables():
             )
 
 
+def get_transaction(transaction_id):
+    with get_connection() as connection:
+        return connection.execute(
+            """
+            SELECT id, description, amount, type, category
+            FROM transactions
+            WHERE id = ?
+            """,
+            (transaction_id,),
+        ).fetchone()
+
+
+def validate_transaction_form():
+    description = request.form.get("description", "").strip()
+    amount_text = request.form.get("amount", "").strip()
+    transaction_type = request.form.get("type", "")
+    category = request.form.get("category", "")
+
+    if not description:
+        return None, "Please enter a description."
+
+    try:
+        amount = float(amount_text)
+    except ValueError:
+        return None, "Please enter a valid amount, such as 25 or 25.50."
+
+    if not math.isfinite(amount) or amount <= 0:
+        return None, "The amount must be greater than zero."
+
+    if transaction_type not in ("income", "expense"):
+        return None, "Please choose income or expense."
+
+    if category not in CATEGORIES:
+        return None, "Please choose a valid category."
+
+    return {
+        "description": description,
+        "amount": amount,
+        "type": transaction_type,
+        "category": category,
+    }, None
+
+
 @app.route("/", methods=["GET", "POST"])
 def home():
     if request.method == "POST":
-        description = request.form.get("description", "").strip()
-        amount_text = request.form.get("amount", "").strip()
-        transaction_type = request.form.get("type", "")
-        category = request.form.get("category", "")
+        transaction, error = validate_transaction_form()
 
-        if not description:
-            flash("Please enter a description.", "error")
-            return redirect(url_for("home"))
-
-        try:
-            amount = float(amount_text)
-        except ValueError:
-            flash("Please enter a valid amount, such as 25 or 25.50.", "error")
-            return redirect(url_for("home"))
-
-        if not math.isfinite(amount) or amount <= 0:
-            flash("The amount must be greater than zero.", "error")
-            return redirect(url_for("home"))
-
-        if transaction_type not in ("income", "expense"):
-            flash("Please choose income or expense.", "error")
-            return redirect(url_for("home"))
-
-        if category not in CATEGORIES:
-            flash("Please choose a valid category.", "error")
+        if error:
+            flash(error, "error")
             return redirect(url_for("home"))
 
         with get_connection() as connection:
@@ -77,7 +98,12 @@ def home():
                 INSERT INTO transactions (description, amount, type, category)
                 VALUES (?, ?, ?, ?)
                 """,
-                (description, amount, transaction_type, category),
+                (
+                    transaction["description"],
+                    transaction["amount"],
+                    transaction["type"],
+                    transaction["category"],
+                ),
             )
 
         flash("Transaction added successfully.", "success")
@@ -113,6 +139,49 @@ def home():
         income=totals["income"],
         expenses=totals["expenses"],
         balance=balance,
+        categories=CATEGORIES,
+    )
+
+
+@app.route("/edit/<int:transaction_id>", methods=["GET", "POST"])
+def edit_transaction(transaction_id):
+    transaction = get_transaction(transaction_id)
+
+    if transaction is None:
+        flash("That transaction was not found.", "error")
+        return redirect(url_for("home"))
+
+    if request.method == "POST":
+        updated_transaction, error = validate_transaction_form()
+
+        if error:
+            flash(error, "error")
+            return redirect(
+                url_for("edit_transaction", transaction_id=transaction_id)
+            )
+
+        with get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE transactions
+                SET description = ?, amount = ?, type = ?, category = ?
+                WHERE id = ?
+                """,
+                (
+                    updated_transaction["description"],
+                    updated_transaction["amount"],
+                    updated_transaction["type"],
+                    updated_transaction["category"],
+                    transaction_id,
+                ),
+            )
+
+        flash("Transaction updated successfully.", "success")
+        return redirect(url_for("home"))
+
+    return render_template(
+        "edit.html",
+        transaction=transaction,
         categories=CATEGORIES,
     )
 

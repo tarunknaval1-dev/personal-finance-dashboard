@@ -90,3 +90,23 @@ button:hover {
 .delete-button:hover {
     background: #8f2424;
 }
+
+.transaction-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.transaction-actions form {
+    margin: 0;
+}
+
+.edit-link {
+    color: #2463a6;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.edit-link:hover {
+    text-decoration: underline;
+}
