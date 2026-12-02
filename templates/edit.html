@@ -64,6 +64,15 @@
                 {% endfor %}
             </select>
 
+            <label for="transaction_date">Date:</label>
+            <input
+                type="date"
+                id="transaction_date"
+                name="transaction_date"
+                value="{{ transaction.transaction_date }}"
+                required
+            >
+
             <button type="submit">Save changes</button>
             <a href="{{ url_for('home') }}">Cancel and return</a>
         </form>

@@ -1,5 +1,6 @@
 import math
 import sqlite3
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import Flask, flash, redirect, render_template, request, url_for
@@ -25,26 +26,46 @@ def create_tables():
                 description TEXT NOT NULL,
                 amount REAL NOT NULL,
                 type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
-                category TEXT NOT NULL DEFAULT 'Other'
+                category TEXT NOT NULL DEFAULT 'Other',
+                transaction_date TEXT NOT NULL DEFAULT ''
             )
         """)
 
+        # Add category if the database was created before that column existed.
         columns = connection.execute(
             "PRAGMA table_info(transactions)"
         ).fetchall()
+        column_names = [column["name"] for column in columns]
 
-        if not any(column["name"] == "category" for column in columns):
+        if "category" not in column_names:
             connection.execute(
                 "ALTER TABLE transactions "
                 "ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'"
             )
+
+        # Add transaction_date to an existing database if needed.
+        if "transaction_date" not in column_names:
+            connection.execute(
+                "ALTER TABLE transactions "
+                "ADD COLUMN transaction_date TEXT NOT NULL DEFAULT ''"
+            )
+
+        # Give older records a date so they can be displayed consistently.
+        connection.execute(
+            """
+            UPDATE transactions
+            SET transaction_date = ?
+            WHERE transaction_date = '' OR transaction_date IS NULL
+            """,
+            (date.today().isoformat(),),
+        )
 
 
 def get_transaction(transaction_id):
     with get_connection() as connection:
         return connection.execute(
             """
-            SELECT id, description, amount, type, category
+            SELECT id, description, amount, type, category, transaction_date
             FROM transactions
             WHERE id = ?
             """,
@@ -57,6 +78,7 @@ def validate_transaction_form():
     amount_text = request.form.get("amount", "").strip()
     transaction_type = request.form.get("type", "")
     category = request.form.get("category", "")
+    transaction_date = request.form.get("transaction_date", "").strip()
 
     if not description:
         return None, "Please enter a description."
@@ -75,11 +97,18 @@ def validate_transaction_form():
     if category not in CATEGORIES:
         return None, "Please choose a valid category."
 
+    try:
+        parsed_date = datetime.strptime(transaction_date, "%Y-%m-%d").date()
+        transaction_date = parsed_date.isoformat()
+    except ValueError:
+        return None, "Please choose a valid transaction date."
+
     return {
         "description": description,
         "amount": amount,
         "type": transaction_type,
         "category": category,
+        "transaction_date": transaction_date,
     }, None
 
 
@@ -95,14 +124,16 @@ def home():
         with get_connection() as connection:
             connection.execute(
                 """
-                INSERT INTO transactions (description, amount, type, category)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO transactions
+                    (description, amount, type, category, transaction_date)
+                VALUES (?, ?, ?, ?, ?)
                 """,
                 (
                     transaction["description"],
                     transaction["amount"],
                     transaction["type"],
                     transaction["category"],
+                    transaction["transaction_date"],
                 ),
             )
 
@@ -112,9 +143,9 @@ def home():
     with get_connection() as connection:
         transactions = connection.execute(
             """
-            SELECT id, description, amount, type, category
+            SELECT id, description, amount, type, category, transaction_date
             FROM transactions
-            ORDER BY id DESC
+            ORDER BY transaction_date DESC, id DESC
             """
         ).fetchall()
 
@@ -140,6 +171,7 @@ def home():
         expenses=totals["expenses"],
         balance=balance,
         categories=CATEGORIES,
+        today=date.today().isoformat(),
     )
 
 
@@ -164,7 +196,11 @@ def edit_transaction(transaction_id):
             connection.execute(
                 """
                 UPDATE transactions
-                SET description = ?, amount = ?, type = ?, category = ?
+                SET description = ?,
+                    amount = ?,
+                    type = ?,
+                    category = ?,
+                    transaction_date = ?
                 WHERE id = ?
                 """,
                 (
@@ -172,6 +208,7 @@ def edit_transaction(transaction_id):
                     updated_transaction["amount"],
                     updated_transaction["type"],
                     updated_transaction["category"],
+                    updated_transaction["transaction_date"],
                     transaction_id,
                 ),
             )
