@@ -31,7 +31,6 @@ def create_tables():
             )
         """)
 
-        # Add category if the database was created before that column existed.
         columns = connection.execute(
             "PRAGMA table_info(transactions)"
         ).fetchall()
@@ -43,14 +42,12 @@ def create_tables():
                 "ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'"
             )
 
-        # Add transaction_date to an existing database if needed.
         if "transaction_date" not in column_names:
             connection.execute(
                 "ALTER TABLE transactions "
                 "ADD COLUMN transaction_date TEXT NOT NULL DEFAULT ''"
             )
 
-        # Give older records a date so they can be displayed consistently.
         connection.execute(
             """
             UPDATE transactions
@@ -140,15 +137,32 @@ def home():
         flash("Transaction added successfully.", "success")
         return redirect(url_for("home"))
 
-    with get_connection() as connection:
-        transactions = connection.execute(
-            """
-            SELECT id, description, amount, type, category, transaction_date
-            FROM transactions
-            ORDER BY transaction_date DESC, id DESC
-            """
-        ).fetchall()
+    # Read and validate the selected filter from the page address.
+    selected_type = request.args.get("type", "all")
+    if selected_type not in ("all", "income", "expense"):
+        selected_type = "all"
 
+    with get_connection() as connection:
+        if selected_type == "all":
+            transactions = connection.execute(
+                """
+                SELECT id, description, amount, type, category, transaction_date
+                FROM transactions
+                ORDER BY transaction_date DESC, id DESC
+                """
+            ).fetchall()
+        else:
+            transactions = connection.execute(
+                """
+                SELECT id, description, amount, type, category, transaction_date
+                FROM transactions
+                WHERE type = ?
+                ORDER BY transaction_date DESC, id DESC
+                """,
+                (selected_type,),
+            ).fetchall()
+
+        # These totals deliberately use all transactions, regardless of filter.
         totals = connection.execute(
             """
             SELECT
@@ -172,6 +186,7 @@ def home():
         balance=balance,
         categories=CATEGORIES,
         today=date.today().isoformat(),
+        selected_type=selected_type,
     )
 
 

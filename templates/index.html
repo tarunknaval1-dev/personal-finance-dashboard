@@ -82,6 +82,26 @@
         <section class="card">
             <h2>Transactions</h2>
 
+            <form method="GET">
+                <label for="type-filter">Show:</label>
+                <select id="type-filter" name="type">
+                    <option value="all"
+                        {% if selected_type == "all" %}selected{% endif %}>
+                        All transactions
+                    </option>
+                    <option value="income"
+                        {% if selected_type == "income" %}selected{% endif %}>
+                        Income only
+                    </option>
+                    <option value="expense"
+                        {% if selected_type == "expense" %}selected{% endif %}>
+                        Expenses only
+                    </option>
+                </select>
+                <button type="submit">Apply filter</button>
+                <a href="{{ url_for('home') }}">Clear filter</a>
+            </form>
+
             {% if transactions %}
                 <ul class="transaction-list">
                     {% for transaction in transactions %}
@@ -122,7 +142,7 @@
                     {% endfor %}
                 </ul>
             {% else %}
-                <p>No transactions yet.</p>
+                <p>No transactions match this filter.</p>
             {% endif %}
         </section>
     </main>
