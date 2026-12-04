@@ -137,32 +137,39 @@ def home():
         flash("Transaction added successfully.", "success")
         return redirect(url_for("home"))
 
-    # Read and validate the selected filter from the page address.
     selected_type = request.args.get("type", "all")
     if selected_type not in ("all", "income", "expense"):
         selected_type = "all"
 
-    with get_connection() as connection:
-        if selected_type == "all":
-            transactions = connection.execute(
-                """
-                SELECT id, description, amount, type, category, transaction_date
-                FROM transactions
-                ORDER BY transaction_date DESC, id DESC
-                """
-            ).fetchall()
-        else:
-            transactions = connection.execute(
-                """
-                SELECT id, description, amount, type, category, transaction_date
-                FROM transactions
-                WHERE type = ?
-                ORDER BY transaction_date DESC, id DESC
-                """,
-                (selected_type,),
-            ).fetchall()
+    selected_category = request.args.get("category", "all")
+    if selected_category not in ["all"] + CATEGORIES:
+        selected_category = "all"
 
-        # These totals deliberately use all transactions, regardless of filter.
+    conditions = []
+    parameters = []
+
+    if selected_type != "all":
+        conditions.append("type = ?")
+        parameters.append(selected_type)
+
+    if selected_category != "all":
+        conditions.append("category = ?")
+        parameters.append(selected_category)
+
+    query = """
+        SELECT id, description, amount, type, category, transaction_date
+        FROM transactions
+    """
+
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+
+    query += " ORDER BY transaction_date DESC, id DESC"
+
+    with get_connection() as connection:
+        transactions = connection.execute(query, parameters).fetchall()
+
+        # Keep the summary based on every transaction, not just filtered ones.
         totals = connection.execute(
             """
             SELECT
@@ -187,6 +194,7 @@ def home():
         categories=CATEGORIES,
         today=date.today().isoformat(),
         selected_type=selected_type,
+        selected_category=selected_category,
     )
 
 

@@ -83,23 +83,38 @@
             <h2>Transactions</h2>
 
             <form method="GET">
-                <label for="type-filter">Show:</label>
+                <label for="type-filter">Type:</label>
                 <select id="type-filter" name="type">
                     <option value="all"
                         {% if selected_type == "all" %}selected{% endif %}>
-                        All transactions
+                        All types
                     </option>
                     <option value="income"
                         {% if selected_type == "income" %}selected{% endif %}>
-                        Income only
+                        Income
                     </option>
                     <option value="expense"
                         {% if selected_type == "expense" %}selected{% endif %}>
-                        Expenses only
+                        Expense
                     </option>
                 </select>
-                <button type="submit">Apply filter</button>
-                <a href="{{ url_for('home') }}">Clear filter</a>
+
+                <label for="category-filter">Category:</label>
+                <select id="category-filter" name="category">
+                    <option value="all"
+                        {% if selected_category == "all" %}selected{% endif %}>
+                        All categories
+                    </option>
+                    {% for category in categories %}
+                        <option value="{{ category }}"
+                            {% if selected_category == category %}selected{% endif %}>
+                            {{ category }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <button type="submit">Apply filters</button>
+                <a href="{{ url_for('home') }}">Clear filters</a>
             </form>
 
             {% if transactions %}
@@ -142,7 +157,7 @@
                     {% endfor %}
                 </ul>
             {% else %}
-                <p>No transactions match this filter.</p>
+                <p>No transactions match these filters.</p>
             {% endif %}
         </section>
     </main>
