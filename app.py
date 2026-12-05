@@ -109,6 +109,19 @@ def validate_transaction_form():
     }, None
 
 
+def clean_filter_date(value, label):
+    """Return a valid YYYY-MM-DD date, or an empty string."""
+    if not value:
+        return ""
+
+    try:
+        parsed_date = datetime.strptime(value, "%Y-%m-%d").date()
+        return parsed_date.isoformat()
+    except ValueError:
+        flash(f"Please enter a valid {label} date.", "error")
+        return ""
+
+
 @app.route("/", methods=["GET", "POST"])
 def home():
     if request.method == "POST":
@@ -145,6 +158,20 @@ def home():
     if selected_category not in ["all"] + CATEGORIES:
         selected_category = "all"
 
+    start_date = clean_filter_date(
+        request.args.get("start_date", "").strip(),
+        "start",
+    )
+    end_date = clean_filter_date(
+        request.args.get("end_date", "").strip(),
+        "end",
+    )
+
+    if start_date and end_date and start_date > end_date:
+        flash("The start date must be before or equal to the end date.", "error")
+        start_date = ""
+        end_date = ""
+
     conditions = []
     parameters = []
 
@@ -155,6 +182,14 @@ def home():
     if selected_category != "all":
         conditions.append("category = ?")
         parameters.append(selected_category)
+
+    if start_date:
+        conditions.append("transaction_date >= ?")
+        parameters.append(start_date)
+
+    if end_date:
+        conditions.append("transaction_date <= ?")
+        parameters.append(end_date)
 
     query = """
         SELECT id, description, amount, type, category, transaction_date
@@ -169,7 +204,7 @@ def home():
     with get_connection() as connection:
         transactions = connection.execute(query, parameters).fetchall()
 
-        # Keep the summary based on every transaction, not just filtered ones.
+        # The dashboard summary always uses every transaction.
         totals = connection.execute(
             """
             SELECT
@@ -195,6 +230,8 @@ def home():
         today=date.today().isoformat(),
         selected_type=selected_type,
         selected_category=selected_category,
+        start_date=start_date,
+        end_date=end_date,
     )
 
 

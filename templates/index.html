@@ -113,6 +113,22 @@
                     {% endfor %}
                 </select>
 
+                <label for="start-date">From:</label>
+                <input
+                    type="date"
+                    id="start-date"
+                    name="start_date"
+                    value="{{ start_date }}"
+                >
+
+                <label for="end-date">To:</label>
+                <input
+                    type="date"
+                    id="end-date"
+                    name="end_date"
+                    value="{{ end_date }}"
+                >
+
                 <button type="submit">Apply filters</button>
                 <a href="{{ url_for('home') }}">Clear filters</a>
             </form>
