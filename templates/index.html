@@ -83,6 +83,16 @@
             <h2>Transactions</h2>
 
             <form method="GET">
+                <label for="search">Search description:</label>
+                <input
+                    type="search"
+                    id="search"
+                    name="search"
+                    value="{{ search_term }}"
+                    maxlength="100"
+                    placeholder="For example, groceries"
+                >
+
                 <label for="type-filter">Type:</label>
                 <select id="type-filter" name="type">
                     <option value="all"

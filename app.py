@@ -110,7 +110,6 @@ def validate_transaction_form():
 
 
 def clean_filter_date(value, label):
-    """Return a valid YYYY-MM-DD date, or an empty string."""
     if not value:
         return ""
 
@@ -172,6 +171,9 @@ def home():
         start_date = ""
         end_date = ""
 
+    # Limit the search length so the query stays manageable.
+    search_term = request.args.get("search", "").strip()[:100]
+
     conditions = []
     parameters = []
 
@@ -191,6 +193,10 @@ def home():
         conditions.append("transaction_date <= ?")
         parameters.append(end_date)
 
+    if search_term:
+        conditions.append("description LIKE ? COLLATE NOCASE")
+        parameters.append(f"%{search_term}%")
+
     query = """
         SELECT id, description, amount, type, category, transaction_date
         FROM transactions
@@ -204,7 +210,7 @@ def home():
     with get_connection() as connection:
         transactions = connection.execute(query, parameters).fetchall()
 
-        # The dashboard summary always uses every transaction.
+        # Summary totals include every transaction, regardless of filters.
         totals = connection.execute(
             """
             SELECT
@@ -232,6 +238,7 @@ def home():
         selected_category=selected_category,
         start_date=start_date,
         end_date=end_date,
+        search_term=search_term,
     )
 
 
