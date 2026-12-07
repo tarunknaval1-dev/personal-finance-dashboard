@@ -110,3 +110,21 @@ button:hover {
 .edit-link:hover {
     text-decoration: underline;
 }
+
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.pagination a {
+    color: #2463a6;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.pagination a:hover {
+    text-decoration: underline;
+}

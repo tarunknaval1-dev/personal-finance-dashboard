@@ -10,6 +10,7 @@ app.secret_key = "local-learning-key-change-before-deployment"
 
 DATABASE = Path(__file__).with_name("finance.db")
 CATEGORIES = ["Food", "Transport", "Bills", "Shopping", "Salary", "Other"]
+TRANSACTIONS_PER_PAGE = 10
 
 
 def get_connection():
@@ -171,9 +172,9 @@ def home():
         start_date = ""
         end_date = ""
 
-    # Limit the search length so the query stays manageable.
     search_term = request.args.get("search", "").strip()[:100]
 
+    # Build the conditions shared by the result query and the count query.
     conditions = []
     parameters = []
 
@@ -197,20 +198,48 @@ def home():
         conditions.append("description LIKE ? COLLATE NOCASE")
         parameters.append(f"%{search_term}%")
 
-    query = """
-        SELECT id, description, amount, type, category, transaction_date
-        FROM transactions
-    """
-
+    where_clause = ""
     if conditions:
-        query += " WHERE " + " AND ".join(conditions)
+        where_clause = " WHERE " + " AND ".join(conditions)
 
-    query += " ORDER BY transaction_date DESC, id DESC"
+    # Read the requested page number, using page 1 if it is invalid.
+    try:
+        page = int(request.args.get("page", "1"))
+    except ValueError:
+        page = 1
+
+    page = max(page, 1)
+    offset = (page - 1) * TRANSACTIONS_PER_PAGE
 
     with get_connection() as connection:
-        transactions = connection.execute(query, parameters).fetchall()
+        count_result = connection.execute(
+            "SELECT COUNT(*) AS total FROM transactions" + where_clause,
+            parameters,
+        ).fetchone()
+        total_count = count_result["total"]
 
-        # Summary totals include every transaction, regardless of filters.
+        total_pages = max(
+            1,
+            (total_count + TRANSACTIONS_PER_PAGE - 1)
+            // TRANSACTIONS_PER_PAGE,
+        )
+        page = min(page, total_pages)
+        offset = (page - 1) * TRANSACTIONS_PER_PAGE
+
+        transactions = connection.execute(
+            """
+            SELECT id, description, amount, type, category, transaction_date
+            FROM transactions
+            """
+            + where_clause
+            + """
+            ORDER BY transaction_date DESC, id DESC
+            LIMIT ? OFFSET ?
+            """,
+            parameters + [TRANSACTIONS_PER_PAGE, offset],
+        ).fetchall()
+
+        # The dashboard summary includes all transactions, not just this page.
         totals = connection.execute(
             """
             SELECT
@@ -225,6 +254,8 @@ def home():
         ).fetchone()
 
     balance = totals["income"] - totals["expenses"]
+    first_item = offset + 1 if total_count else 0
+    last_item = min(offset + TRANSACTIONS_PER_PAGE, total_count)
 
     return render_template(
         "index.html",
@@ -239,6 +270,11 @@ def home():
         start_date=start_date,
         end_date=end_date,
         search_term=search_term,
+        page=page,
+        total_pages=total_pages,
+        total_count=total_count,
+        first_item=first_item,
+        last_item=last_item,
     )
 
 
