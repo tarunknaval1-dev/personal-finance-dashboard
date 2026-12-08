@@ -174,7 +174,6 @@ def home():
 
     search_term = request.args.get("search", "").strip()[:100]
 
-    # Build the conditions shared by the result query and the count query.
     conditions = []
     parameters = []
 
@@ -202,7 +201,6 @@ def home():
     if conditions:
         where_clause = " WHERE " + " AND ".join(conditions)
 
-    # Read the requested page number, using page 1 if it is invalid.
     try:
         page = int(request.args.get("page", "1"))
     except ValueError:
@@ -239,7 +237,6 @@ def home():
             parameters + [TRANSACTIONS_PER_PAGE, offset],
         ).fetchall()
 
-        # The dashboard summary includes all transactions, not just this page.
         totals = connection.execute(
             """
             SELECT
@@ -253,6 +250,16 @@ def home():
             """
         ).fetchone()
 
+        category_totals = connection.execute(
+            """
+            SELECT category, SUM(amount) AS total
+            FROM transactions
+            WHERE type = 'expense'
+            GROUP BY category
+            ORDER BY total DESC, category ASC
+            """
+        ).fetchall()
+
     balance = totals["income"] - totals["expenses"]
     first_item = offset + 1 if total_count else 0
     last_item = min(offset + TRANSACTIONS_PER_PAGE, total_count)
@@ -263,6 +270,7 @@ def home():
         income=totals["income"],
         expenses=totals["expenses"],
         balance=balance,
+        category_totals=category_totals,
         categories=CATEGORIES,
         today=date.today().isoformat(),
         selected_type=selected_type,

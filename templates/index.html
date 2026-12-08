@@ -30,6 +30,31 @@
             <p>Balance: {{ "%.2f"|format(balance) }}</p>
         </section>
 
+        <section class="card">
+            <h2>Expense Breakdown</h2>
+
+            {% if category_totals %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Total spent</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in category_totals %}
+                            <tr>
+                                <td>{{ row.category }}</td>
+                                <td>{{ "%.2f"|format(row.total) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>No expenses to show yet.</p>
+            {% endif %}
+        </section>
+
         <form class="card" method="POST">
             <h2>Add a transaction</h2>
 
