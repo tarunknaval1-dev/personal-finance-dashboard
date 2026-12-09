@@ -271,6 +271,8 @@ def home():
         expenses=totals["expenses"],
         balance=balance,
         category_totals=category_totals,
+        chart_labels=[row["category"] for row in category_totals],
+        chart_values=[row["total"] for row in category_totals],
         categories=CATEGORIES,
         today=date.today().isoformat(),
         selected_type=selected_type,

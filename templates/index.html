@@ -34,6 +34,14 @@
             <h2>Expense Breakdown</h2>
 
             {% if category_totals %}
+                <div class="chart-container">
+                    <canvas
+                        id="expenseChart"
+                        data-labels="{{ chart_labels | tojson | forceescape }}"
+                        data-values="{{ chart_values | tojson | forceescape }}"
+                    ></canvas>
+                </div>
+
                 <table>
                     <thead>
                         <tr>
@@ -247,5 +255,52 @@
             {% endif %}
         </section>
     </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const chartCanvas = document.getElementById("expenseChart");
+
+        if (chartCanvas) {
+            const chartLabels = JSON.parse(
+                chartCanvas.dataset.labels || "[]"
+            );
+            const chartValues = JSON.parse(
+                chartCanvas.dataset.values || "[]"
+            );
+
+            if (chartLabels.length > 0) {
+                new Chart(chartCanvas, {
+                    type: "bar",
+                    data: {
+                        labels: chartLabels,
+                        datasets: [{
+                            label: "Expenses",
+                            data: chartValues,
+                            backgroundColor: "#4b8ed1",
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: "Amount"
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            }
+        }
+    </script>
 </body>
 </html>
