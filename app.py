@@ -351,6 +351,29 @@ def delete_transaction(transaction_id):
 
     return redirect(url_for("home"))
 
+@app.route("/monthly-report")
+def monthly_report():
+    with get_connection() as connection:
+        monthly_totals = connection.execute(
+            """
+            SELECT
+                substr(transaction_date, 1, 7) AS month,
+                SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
+                SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expenses
+            FROM transactions
+            GROUP BY substr(transaction_date, 1, 7)
+            ORDER BY month
+            """
+        ).fetchall()
+
+    return render_template(
+        "monthly_report.html",
+        monthly_totals=monthly_totals,
+        month_labels=[row["month"] for row in monthly_totals],
+        income_values=[row["income"] for row in monthly_totals],
+        expense_values=[row["expenses"] for row in monthly_totals],
+    )
+
 
 if __name__ == "__main__":
     create_tables()

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monthly Report</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="page">
+    <main>
+        <h1>Monthly Income and Expense Report</h1>
+        <p><a href="{{ url_for('home') }}">Return to dashboard</a></p>
+
+        {% if monthly_totals %}
+            <section class="card">
+                <h2>Monthly Chart</h2>
+                <div class="chart-container">
+                    <canvas
+                        id="monthlyChart"
+                        data-labels="{{ month_labels | tojson | forceescape }}"
+                        data-income="{{ income_values | tojson | forceescape }}"
+                        data-expenses="{{ expense_values | tojson | forceescape }}"
+                    ></canvas>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Monthly Totals</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>Income</th>
+                            <th>Expenses</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in monthly_totals %}
+                            <tr>
+                                <td>{{ row.month }}</td>
+                                <td>{{ "%.2f"|format(row.income) }}</td>
+                                <td>{{ "%.2f"|format(row.expenses) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+        {% else %}
+            <section class="card">
+                <p>No transactions are available for a monthly report yet.</p>
+            </section>
+        {% endif %}
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const chartCanvas = document.getElementById("monthlyChart");
+
+        if (chartCanvas) {
+            const monthLabels = JSON.parse(
+                chartCanvas.dataset.labels || "[]"
+            );
+            const incomeValues = JSON.parse(
+                chartCanvas.dataset.income || "[]"
+            );
+            const expenseValues = JSON.parse(
+                chartCanvas.dataset.expenses || "[]"
+            );
+
+            new Chart(chartCanvas, {
+                type: "bar",
+                data: {
+                    labels: monthLabels,
+                    datasets: [
+                        {
+                            label: "Income",
+                            data: incomeValues,
+                            backgroundColor: "#2f9e62"
+                        },
+                        {
+                            label: "Expenses",
+                            data: expenseValues,
+                            backgroundColor: "#d9534f"
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: "Amount"
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
