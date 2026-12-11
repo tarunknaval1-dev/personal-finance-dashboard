@@ -1,9 +1,19 @@
+import csv
+import io
 import math
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import (
+    Flask,
+    flash,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 app = Flask(__name__)
 app.secret_key = "local-learning-key-change-before-deployment"
@@ -120,6 +130,16 @@ def clean_filter_date(value, label):
     except ValueError:
         flash(f"Please enter a valid {label} date.", "error")
         return ""
+
+
+def safe_csv_text(value):
+    """Protect text cells from being treated as spreadsheet formulas."""
+    text = str(value)
+
+    if text.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + text
+
+    return text
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -288,6 +308,30 @@ def home():
     )
 
 
+@app.route("/monthly-report")
+def monthly_report():
+    with get_connection() as connection:
+        monthly_totals = connection.execute(
+            """
+            SELECT
+                substr(transaction_date, 1, 7) AS month,
+                SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
+                SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expenses
+            FROM transactions
+            GROUP BY substr(transaction_date, 1, 7)
+            ORDER BY month
+            """
+        ).fetchall()
+
+    return render_template(
+        "monthly_report.html",
+        monthly_totals=monthly_totals,
+        month_labels=[row["month"] for row in monthly_totals],
+        income_values=[row["income"] for row in monthly_totals],
+        expense_values=[row["expenses"] for row in monthly_totals],
+    )
+
+
 @app.route("/edit/<int:transaction_id>", methods=["GET", "POST"])
 def edit_transaction(transaction_id):
     transaction = get_transaction(transaction_id)
@@ -351,28 +395,46 @@ def delete_transaction(transaction_id):
 
     return redirect(url_for("home"))
 
-@app.route("/monthly-report")
-def monthly_report():
+
+@app.route("/export")
+def export_csv():
     with get_connection() as connection:
-        monthly_totals = connection.execute(
+        transactions = connection.execute(
             """
-            SELECT
-                substr(transaction_date, 1, 7) AS month,
-                SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
-                SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expenses
+            SELECT id, description, amount, type, category, transaction_date
             FROM transactions
-            GROUP BY substr(transaction_date, 1, 7)
-            ORDER BY month
+            ORDER BY transaction_date DESC, id DESC
             """
         ).fetchall()
 
-    return render_template(
-        "monthly_report.html",
-        monthly_totals=monthly_totals,
-        month_labels=[row["month"] for row in monthly_totals],
-        income_values=[row["income"] for row in monthly_totals],
-        expense_values=[row["expenses"] for row in monthly_totals],
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "ID",
+        "Description",
+        "Amount",
+        "Type",
+        "Category",
+        "Date",
+    ])
+
+    for transaction in transactions:
+        writer.writerow([
+            transaction["id"],
+            safe_csv_text(transaction["description"]),
+            transaction["amount"],
+            transaction["type"],
+            transaction["category"],
+            transaction["transaction_date"],
+        ])
+
+    response = make_response("\ufeff" + output.getvalue())
+    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Disposition"] = (
+        "attachment; filename=transactions.csv"
     )
+    return response
 
 
 if __name__ == "__main__":
