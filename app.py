@@ -436,6 +436,127 @@ def export_csv():
     )
     return response
 
+@app.route("/import", methods=["POST"])
+def import_csv():
+    uploaded_file = request.files.get("csv_file")
+
+    if uploaded_file is None or uploaded_file.filename == "":
+        flash("Choose a CSV file to import.", "error")
+        return redirect(url_for("home"))
+
+    if not uploaded_file.filename.lower().endswith(".csv"):
+        flash("Please choose a file ending in .csv.", "error")
+        return redirect(url_for("home"))
+
+    try:
+        file_text = uploaded_file.stream.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        flash("The file must use UTF-8 text encoding.", "error")
+        return redirect(url_for("home"))
+
+    reader = csv.DictReader(io.StringIO(file_text))
+
+    if not reader.fieldnames:
+        flash("The CSV file is empty or has no column headings.", "error")
+        return redirect(url_for("home"))
+
+    headings = {
+        heading.strip().lower()
+        for heading in reader.fieldnames
+        if heading
+    }
+    required_headings = {
+        "description",
+        "amount",
+        "type",
+        "category",
+        "date",
+    }
+
+    if not required_headings.issubset(headings):
+        flash(
+            "The CSV must have Description, Amount, Type, Category, and Date columns.",
+            "error",
+        )
+        return redirect(url_for("home"))
+
+    rows_to_import = []
+
+    for row_number, row in enumerate(reader, start=2):
+        clean_row = {
+            (key or "").strip().lower(): value
+            for key, value in row.items()
+            if key is not None
+        }
+
+        # Ignore completely blank lines in the file.
+        if not any((value or "").strip() for value in clean_row.values()):
+            continue
+
+        description = (clean_row.get("description") or "").strip()
+        amount_text = (clean_row.get("amount") or "").strip()
+        transaction_type = (clean_row.get("type") or "").strip().lower()
+        category = (clean_row.get("category") or "").strip()
+        transaction_date = (clean_row.get("date") or "").strip()
+
+        if not description:
+            flash(f"Row {row_number}: description is missing.", "error")
+            return redirect(url_for("home"))
+
+        try:
+            amount = float(amount_text)
+        except ValueError:
+            flash(f"Row {row_number}: amount must be a number.", "error")
+            return redirect(url_for("home"))
+
+        if not math.isfinite(amount) or amount <= 0:
+            flash(f"Row {row_number}: amount must be greater than zero.", "error")
+            return redirect(url_for("home"))
+
+        if transaction_type not in ("income", "expense"):
+            flash(
+                f"Row {row_number}: type must be income or expense.",
+                "error",
+            )
+            return redirect(url_for("home"))
+
+        if category not in CATEGORIES:
+            flash(f"Row {row_number}: category is not recognized.", "error")
+            return redirect(url_for("home"))
+
+        try:
+            parsed_date = datetime.strptime(
+                transaction_date,
+                "%Y-%m-%d",
+            ).date()
+            transaction_date = parsed_date.isoformat()
+        except ValueError:
+            flash(
+                f"Row {row_number}: date must use the YYYY-MM-DD format.",
+                "error",
+            )
+            return redirect(url_for("home"))
+
+        rows_to_import.append(
+            (description, amount, transaction_type, category, transaction_date)
+        )
+
+    if not rows_to_import:
+        flash("The CSV file has no transactions to import.", "error")
+        return redirect(url_for("home"))
+
+    with get_connection() as connection:
+        connection.executemany(
+            """
+            INSERT INTO transactions
+                (description, amount, type, category, transaction_date)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            rows_to_import,
+        )
+
+    flash(f"Imported {len(rows_to_import)} transactions.", "success")
+    return redirect(url_for("home"))
 
 if __name__ == "__main__":
     create_tables()

@@ -68,6 +68,29 @@
             {% endif %}
         </section>
 
+        <section class="card">
+            <h2>Import transactions</h2>
+            <p>
+                Choose a CSV file with Description, Amount, Type, Category, and Date columns.
+            </p>
+
+            <form
+                method="POST"
+                action="{{ url_for('import_csv') }}"
+                enctype="multipart/form-data"
+            >
+                <label for="csv_file">CSV file:</label>
+                <input
+                    type="file"
+                    id="csv_file"
+                    name="csv_file"
+                    accept=".csv,text/csv"
+                    required
+                >
+                <button type="submit">Import CSV</button>
+            </form>
+        </section>
+
         <form class="card" method="POST">
             <h2>Add a transaction</h2>
 
