@@ -20,6 +20,9 @@ app.secret_key = "local-learning-key-change-before-deployment"
 
 DATABASE = Path(__file__).with_name("finance.db")
 CATEGORIES = ["Food", "Transport", "Bills", "Shopping", "Salary", "Other"]
+EXPENSE_CATEGORIES = [
+    category for category in CATEGORIES if category != "Salary"
+]
 TRANSACTIONS_PER_PAGE = 10
 
 
@@ -67,6 +70,19 @@ def create_tables():
             """,
             (date.today().isoformat(),),
         )
+
+
+def create_budgets_table():
+    with get_connection() as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS budgets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                month TEXT NOT NULL,
+                category TEXT NOT NULL,
+                amount REAL NOT NULL CHECK (amount > 0),
+                UNIQUE (month, category)
+            )
+        """)
 
 
 def get_transaction(transaction_id):
@@ -194,6 +210,17 @@ def home():
 
     search_term = request.args.get("search", "").strip()[:100]
 
+    current_month = date.today().strftime("%Y-%m")
+    budget_month = request.args.get("budget_month", current_month).strip()
+
+    try:
+        parsed_budget_month = datetime.strptime(budget_month, "%Y-%m")
+        if parsed_budget_month.strftime("%Y-%m") != budget_month:
+            raise ValueError
+    except ValueError:
+        flash("Please choose a valid budget month.", "error")
+        budget_month = current_month
+
     conditions = []
     parameters = []
 
@@ -280,6 +307,24 @@ def home():
             """
         ).fetchall()
 
+        budgets = connection.execute(
+            """
+            SELECT
+                budgets.category,
+                budgets.amount AS budget,
+                COALESCE(SUM(transactions.amount), 0) AS spent
+            FROM budgets
+            LEFT JOIN transactions
+                ON transactions.category = budgets.category
+                AND transactions.type = 'expense'
+                AND substr(transactions.transaction_date, 1, 7) = budgets.month
+            WHERE budgets.month = ?
+            GROUP BY budgets.category, budgets.amount
+            ORDER BY budgets.category
+            """,
+            (budget_month,),
+        ).fetchall()
+
     balance = totals["income"] - totals["expenses"]
     first_item = offset + 1 if total_count else 0
     last_item = min(offset + TRANSACTIONS_PER_PAGE, total_count)
@@ -294,6 +339,9 @@ def home():
         chart_labels=[row["category"] for row in category_totals],
         chart_values=[row["total"] for row in category_totals],
         categories=CATEGORIES,
+        expense_categories=EXPENSE_CATEGORIES,
+        budgets=budgets,
+        budget_month=budget_month,
         today=date.today().isoformat(),
         selected_type=selected_type,
         selected_category=selected_category,
@@ -436,6 +484,7 @@ def export_csv():
     )
     return response
 
+
 @app.route("/import", methods=["POST"])
 def import_csv():
     uploaded_file = request.files.get("csv_file")
@@ -489,7 +538,6 @@ def import_csv():
             if key is not None
         }
 
-        # Ignore completely blank lines in the file.
         if not any((value or "").strip() for value in clean_row.values()):
             continue
 
@@ -558,6 +606,59 @@ def import_csv():
     flash(f"Imported {len(rows_to_import)} transactions.", "success")
     return redirect(url_for("home"))
 
+
+@app.route("/budgets", methods=["POST"])
+def save_budget():
+    budget_month = request.form.get("budget_month", "").strip()
+    category = request.form.get("category", "").strip()
+    amount_text = request.form.get("amount", "").strip()
+
+    try:
+        parsed_month = datetime.strptime(budget_month, "%Y-%m")
+        if parsed_month.strftime("%Y-%m") != budget_month:
+            raise ValueError
+    except ValueError:
+        flash("Please choose a valid budget month.", "error")
+        return redirect(url_for("home"))
+
+    if category not in EXPENSE_CATEGORIES:
+        flash("Please choose a valid expense category.", "error")
+        return redirect(url_for("home", budget_month=budget_month))
+
+    try:
+        amount = float(amount_text)
+    except ValueError:
+        flash("Enter a valid budget amount.", "error")
+        return redirect(url_for("home", budget_month=budget_month))
+
+    if not math.isfinite(amount) or amount <= 0:
+        flash("The budget amount must be greater than zero.", "error")
+        return redirect(url_for("home", budget_month=budget_month))
+
+    with get_connection() as connection:
+        result = connection.execute(
+            """
+            UPDATE budgets
+            SET amount = ?
+            WHERE month = ? AND category = ?
+            """,
+            (amount, budget_month, category),
+        )
+
+        if result.rowcount == 0:
+            connection.execute(
+                """
+                INSERT INTO budgets (month, category, amount)
+                VALUES (?, ?, ?)
+                """,
+                (budget_month, category, amount),
+            )
+
+    flash(f"Budget saved for {category}.", "success")
+    return redirect(url_for("home", budget_month=budget_month))
+
+
 if __name__ == "__main__":
     create_tables()
+    create_budgets_table()
     app.run(debug=True)
