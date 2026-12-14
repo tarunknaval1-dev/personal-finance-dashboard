@@ -96,6 +96,10 @@
                                     value="{{ item.spent if item.spent < item.budget else item.budget }}"
                                     max="{{ item.budget }}"
                                 ></progress>
+                                {% set budget_used = (item.spent / item.budget * 100)|round|int %}
+
+ 
+    
 
                                 {% if remaining >= 0 %}
                                     <p>

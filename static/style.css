@@ -134,3 +134,25 @@ button:hover {
     height: 300px;
     margin: 16px 0 24px;
 }
+.budget-alert,
+.budget-warning,
+.budget-ok {
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+.budget-alert {
+    background: #fdeaea;
+    color: #9c2424;
+}
+
+.budget-warning {
+    background: #fff3d6;
+    color: #805600;
+}
+
+.budget-ok {
+    background: #e6f6ec;
+    color: #176b36;
+}
