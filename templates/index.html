@@ -9,11 +9,11 @@
 <body class="page">
     <header>
         <h1>Personal Finance Dashboard</h1>
-        <p>
-            <a href="{{ url_for('monthly_report') }}">View monthly report</a>
-            |
-            <a href="{{ url_for('export_csv') }}">Download all transactions as CSV</a>
-        </p>
+        <nav class="main-nav">
+            <a href="{{ url_for('home') }}">Dashboard</a>
+            <a href="{{ url_for('monthly_report') }}">Monthly report</a>
+            <a href="{{ url_for('export_csv') }}">Download CSV</a>
+        </nav>
         <p>Track your income and expenses.</p>
     </header>
 
@@ -84,6 +84,8 @@
                 <ul class="transaction-list">
                     {% for item in budgets %}
                         {% set remaining = item.budget - item.spent %}
+                        {% set budget_used = (item.spent / item.budget * 100)|round|int %}
+
                         <li>
                             <div>
                                 <strong>{{ item.category }}</strong>
@@ -96,15 +98,24 @@
                                     value="{{ item.spent if item.spent < item.budget else item.budget }}"
                                     max="{{ item.budget }}"
                                 ></progress>
-                                {% set budget_used = (item.spent / item.budget * 100)|round|int %}
 
- 
-    
+                                {% if item.spent >= item.budget %}
+                                    <p class="budget-alert">
+                                        Budget reached: {{ budget_used }}% used.
+                                    </p>
+                                {% elif budget_used >= 80 %}
+                                    <p class="budget-warning">
+                                        Heads up: {{ budget_used }}% of this budget has been used.
+                                    </p>
+                                {% else %}
+                                    <p class="budget-ok">
+                                        {{ budget_used }}% of this budget has been used.
+                                    </p>
+                                {% endif %}
 
                                 {% if remaining >= 0 %}
                                     <p>
-                                        Remaining:
-                                        {{ "%.2f"|format(remaining) }}
+                                        Remaining: {{ "%.2f"|format(remaining) }}
                                     </p>
                                 {% else %}
                                     <p>

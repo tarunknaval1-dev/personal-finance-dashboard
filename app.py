@@ -657,7 +657,6 @@ def save_budget():
     flash(f"Budget saved for {category}.", "success")
     return redirect(url_for("home", budget_month=budget_month))
 
-
 if __name__ == "__main__":
     create_tables()
     create_budgets_table()

@@ -156,3 +156,23 @@ button:hover {
     background: #e6f6ec;
     color: #176b36;
 }
+
+.main-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.main-nav a {
+    display: inline-block;
+    padding: 9px 14px;
+    border-radius: 6px;
+    background: #2463a6;
+    color: white;
+    text-decoration: none;
+}
+
+.main-nav a:hover {
+    background: #194b80;
+}
