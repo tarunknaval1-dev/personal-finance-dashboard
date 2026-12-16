@@ -325,6 +325,16 @@ def home():
             (budget_month,),
         ).fetchall()
 
+        monthly_spending = connection.execute(
+            """
+            SELECT COALESCE(SUM(amount), 0) AS total
+            FROM transactions
+            WHERE type = 'expense'
+              AND substr(transaction_date, 1, 7) = ?
+            """,
+            (budget_month,),
+        ).fetchone()["total"]
+
     balance = totals["income"] - totals["expenses"]
     first_item = offset + 1 if total_count else 0
     last_item = min(offset + TRANSACTIONS_PER_PAGE, total_count)
@@ -342,6 +352,7 @@ def home():
         expense_categories=EXPENSE_CATEGORIES,
         budgets=budgets,
         budget_month=budget_month,
+        monthly_spending=monthly_spending,
         today=date.today().isoformat(),
         selected_type=selected_type,
         selected_category=selected_category,
@@ -656,6 +667,7 @@ def save_budget():
 
     flash(f"Budget saved for {category}.", "success")
     return redirect(url_for("home", budget_month=budget_month))
+
 
 if __name__ == "__main__":
     create_tables()

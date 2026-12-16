@@ -50,6 +50,11 @@
                 <button type="submit">View budgets</button>
             </form>
 
+            <p>
+                Total expenses for {{ budget_month }}:
+                <strong>{{ "%.2f"|format(monthly_spending) }}</strong>
+            </p>
+
             <form method="POST" action="{{ url_for('save_budget') }}">
                 <input
                     type="hidden"
@@ -115,7 +120,8 @@
 
                                 {% if remaining >= 0 %}
                                     <p>
-                                        Remaining: {{ "%.2f"|format(remaining) }}
+                                        Remaining:
+                                        {{ "%.2f"|format(remaining) }}
                                     </p>
                                 {% else %}
                                     <p>
