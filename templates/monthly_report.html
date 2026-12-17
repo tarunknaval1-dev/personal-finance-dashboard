@@ -3,17 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monthly Report</title>
+    <title>Monthly Finance Report</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="page">
-    <main>
+    <header>
         <h1>Monthly Income and Expense Report</h1>
-        <p><a href="{{ url_for('home') }}">Return to dashboard</a></p>
 
+        <nav class="main-nav">
+            <a href="{{ url_for('home') }}">Dashboard</a>
+            <a href="{{ url_for('monthly_report') }}">Monthly report</a>
+            <a href="{{ url_for('export_csv') }}">Download CSV</a>
+        </nav>
+    </header>
+
+    <main>
         {% if monthly_totals %}
             <section class="card">
                 <h2>Monthly Chart</h2>
+
                 <div class="chart-container">
                     <canvas
                         id="monthlyChart"
@@ -26,6 +34,7 @@
 
             <section class="card">
                 <h2>Monthly Totals</h2>
+
                 <table>
                     <thead>
                         <tr>
