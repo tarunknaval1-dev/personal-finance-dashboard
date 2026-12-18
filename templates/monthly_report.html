@@ -41,14 +41,17 @@
                             <th>Month</th>
                             <th>Income</th>
                             <th>Expenses</th>
+                            <th>Net savings</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for row in monthly_totals %}
+                            {% set net_savings = row.income - row.expenses %}
                             <tr>
                                 <td>{{ row.month }}</td>
                                 <td>{{ "%.2f"|format(row.income) }}</td>
                                 <td>{{ "%.2f"|format(row.expenses) }}</td>
+                                <td>{{ "%.2f"|format(net_savings) }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
