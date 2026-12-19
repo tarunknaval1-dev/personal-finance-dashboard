@@ -42,6 +42,7 @@
                             <th>Income</th>
                             <th>Expenses</th>
                             <th>Net savings</th>
+                            <th>Savings rate</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -52,6 +53,13 @@
                                 <td>{{ "%.2f"|format(row.income) }}</td>
                                 <td>{{ "%.2f"|format(row.expenses) }}</td>
                                 <td>{{ "%.2f"|format(net_savings) }}</td>
+                                <td>
+                                    {% if row.income > 0 %}
+                                        {{ "%.1f"|format(net_savings / row.income * 100) }}%
+                                    {% else %}
+                                        N/A
+                                    {% endif %}
+                                </td>
                             </tr>
                         {% endfor %}
                     </tbody>
